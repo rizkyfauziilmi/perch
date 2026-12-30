@@ -13,4 +13,10 @@ export const loginSchema = z.strictObject({
     .max(1024, { error: 'Invalid password' }),
 });
 
-export type LoginDto = z.infer<typeof loginSchema>;
+export type LoginInput = z.output<typeof loginSchema>;
+
+export const sessionUserSchema = z.strictObject({
+  email: z.email(),
+});
+
+export type SessionUser = z.output<typeof sessionUserSchema>;

@@ -1,3 +1,4 @@
+import type { MonitorInput, MonitorUpdateInput } from '@perch/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import {
@@ -6,7 +7,6 @@ import {
   getMonitor,
   listMonitors,
   updateMonitor,
-  type MonitorInput,
 } from '@/api/monitors'
 
 export const monitorKeys = {
@@ -51,7 +51,7 @@ export function useCreateMonitor() {
 export function useUpdateMonitor() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id: number; input: Partial<MonitorInput> }) =>
+    mutationFn: ({ id, input }: { id: number; input: MonitorUpdateInput }) =>
       updateMonitor(id, input),
     onSuccess: (_monitor, { id }) => {
       void queryClient.invalidateQueries({ queryKey: monitorKeys.list() })

@@ -1,5 +1,5 @@
+import { loginSchema } from '@perch/shared';
 import { describe, expect, it } from 'vitest';
-import { loginSchema } from './auth.schemas.js';
 
 describe('loginSchema', () => {
   it('normalizes the email', () => {

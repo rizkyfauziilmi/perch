@@ -46,12 +46,13 @@ One NestJS process runs everything: API, Vue static files, scheduler/checker, al
 perch/
   api/        NestJS: API, auth, checker, serves static web
   web/        Vue 3 + Vite + TypeScript (SPA)
+  shared/     @perch/shared: Zod request/response schemas + inferred API types
   package.json, pnpm-workspace.yaml   pnpm workspace root: shared dev/build scripts
-  Dockerfile  multi-stage: build web -> build api -> runtime
+  Dockerfile  multi-stage: build shared -> web -> api -> runtime
   docker-compose.yml
 ```
 
-A pnpm workspace at the root links `api/` and `web/`; each package still has its own `package.json`, and one `pnpm-lock.yaml` covers both. Running `pnpm dev` at the root starts both together.
+A pnpm workspace at the root links `api/`, `web/`, and `shared/`; each package still has its own `package.json`, and one `pnpm-lock.yaml` covers all three. Running `pnpm dev` at the root builds `shared` once and then starts everything together. `shared` is compiled to `shared/dist` (ESM + declarations); the API consumes `dist`, while Vite resolves the `source` export condition to `shared/src` during development for instant HMR (production builds use `dist`). `shared` holds only API contracts (auth and monitor schemas/types), never server config, cookies, or DB rows.
 
 **Dev vs production:**
 - Dev: API on `:3001`, Vite on `:5173` with an `/api` proxy to `localhost:3001`.
@@ -118,7 +119,7 @@ down    ──fail──▶ down (no alert)
 - Session = stateless HS256 JWT signed with `SESSION_SECRET`, 7-day lifetime, stored in an `HttpOnly` cookie (`perch_session`), `SameSite=Lax`, `Secure` when `APP_URL` is https. The token carries a credential fingerprint derived from the admin email/password and secret, so changing credentials invalidates existing tokens. Logout clears the cookie (tokens cannot be revoked before expiry).
 - Mutating requests (POST/PUT/PATCH/DELETE) must be JSON and their origin must match `APP_URL`; enforced by the global auth guard.
 - Login is rate-limited in memory (5 attempts/minute per IP), trusting a single proxy hop for the reverse proxy.
-- Configuration env vars are validated at startup with Zod; request bodies, params and queries are validated with Zod schemas via Nest's `StandardSchemaValidationPipe`.
+- Configuration env vars are validated at startup with Zod; request bodies, params and queries are validated with Zod schemas via Nest's `StandardSchemaValidationPipe`. Request schemas and API types shared with the frontend live in `@perch/shared`.
 - URL validation: `http`/`https` only, max 2048 chars. SSRF is not prevented because the admin needs to monitor internal addresses; access is gated by auth.
 - Errors are logged without secrets; target response bodies are not stored.
 

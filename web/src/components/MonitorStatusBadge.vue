@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { MonitorStatus } from '@/api/monitors'
+import type { MonitorStatus } from '@perch/shared'
 
 const props = defineProps<{ status: MonitorStatus }>()
 

@@ -4,7 +4,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, getErrorMessage } from '@/api/client'
-import type { Check } from '@/api/monitors'
+import type { Check } from '@perch/shared'
 import { useDeleteMonitor, useMonitor } from '@/queries/monitors'
 import {
   formatDateTime,

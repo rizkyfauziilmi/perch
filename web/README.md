@@ -14,7 +14,7 @@ pnpm --filter web type-check     # vue-tsc --build
 
 Key folders:
 
-- `src/api/` — native `fetch` wrapper and typed endpoint functions
+- `src/api/` — native `fetch` wrapper and typed endpoint functions (request/response types come from `@perch/shared`)
 - `src/queries/` — Vue Query client and monitor queries/mutations
 - `src/stores/` — Pinia auth store
 - `src/layouts/`, `src/views/`, `src/components/` — Nuxt UI pages and small shared components

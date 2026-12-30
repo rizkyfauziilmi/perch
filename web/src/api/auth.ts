@@ -1,17 +1,15 @@
+import type { LoginInput, SessionUser } from '@perch/shared'
 import { apiFetch } from './client'
-
-export interface SessionUser {
-  email: string
-}
 
 export function getSession(): Promise<SessionUser> {
   return apiFetch<SessionUser>('/api/auth/me')
 }
 
 export function loginRequest(email: string, password: string): Promise<SessionUser> {
+  const body: LoginInput = { email, password }
   return apiFetch<SessionUser>('/api/auth/login', {
     method: 'POST',
-    body: { email, password },
+    body,
   })
 }
 

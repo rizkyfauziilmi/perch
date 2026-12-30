@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
+import { monitorInputSchema, type MonitorInput } from '@perch/shared'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getErrorMessage } from '@/api/client'
@@ -8,7 +9,6 @@ import {
   useMonitor,
   useUpdateMonitor,
 } from '@/queries/monitors'
-import { monitorSchema, type MonitorFormData } from '@/utils/monitorSchema'
 
 const props = defineProps<{ id?: number }>()
 
@@ -16,7 +16,7 @@ const router = useRouter()
 const toast = useToast()
 
 const isEdit = computed(() => props.id !== undefined)
-const state = reactive<MonitorFormData>({ name: '', url: '', enabled: true })
+const state = reactive<MonitorInput>({ name: '', url: '', enabled: true })
 const initializedId = ref<number | null>(null)
 
 const {
@@ -66,7 +66,7 @@ watch(
   },
 )
 
-async function onSubmit(event: { data: MonitorFormData }) {
+async function onSubmit(event: { data: MonitorInput }) {
   try {
     if (props.id !== undefined) {
       await updateMonitor({ id: props.id, input: event.data })
@@ -144,7 +144,7 @@ async function onSubmit(event: { data: MonitorFormData }) {
       <div class="space-y-4">
         <UForm
           :state="state"
-          :schema="monitorSchema"
+          :schema="monitorInputSchema"
           :disabled="saving"
           class="space-y-6"
           @submit="onSubmit"

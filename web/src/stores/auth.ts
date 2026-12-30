@@ -1,11 +1,7 @@
+import type { SessionUser } from '@perch/shared'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import {
-  getSession,
-  loginRequest,
-  logoutRequest,
-  type SessionUser,
-} from '@/api/auth'
+import { getSession, loginRequest, logoutRequest } from '@/api/auth'
 import { ApiError } from '@/api/client'
 
 export const useAuthStore = defineStore('auth', () => {

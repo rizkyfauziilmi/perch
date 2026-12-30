@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { useToast } from '@nuxt/ui/composables'
+import { monitorInputSchema, type MonitorInput } from '@perch/shared'
 import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getErrorMessage } from '@/api/client'
 import { useCreateMonitor } from '@/queries/monitors'
-import { monitorSchema, type MonitorFormData } from '@/utils/monitorSchema'
 
 const FORM_ID = 'create-monitor-form'
 
 const open = defineModel<boolean>('open', { default: false })
 const router = useRouter()
 const toast = useToast()
-const state = reactive<MonitorFormData>({ name: '', url: '', enabled: true })
+const state = reactive<MonitorInput>({ name: '', url: '', enabled: true })
 const formKey = ref(0)
 
 const { mutateAsync: createMonitor, isPending: saving } = useCreateMonitor()
@@ -26,7 +26,7 @@ watch(open, (isOpen) => {
   formKey.value += 1
 })
 
-async function onSubmit(event: { data: MonitorFormData }) {
+async function onSubmit(event: { data: MonitorInput }) {
   try {
     const created = await createMonitor(event.data)
     toast.add({ title: 'Monitor created', description: created.name, color: 'success' })
@@ -53,7 +53,7 @@ async function onSubmit(event: { data: MonitorFormData }) {
         :id="FORM_ID"
         :key="formKey"
         :state="state"
-        :schema="monitorSchema"
+        :schema="monitorInputSchema"
         :disabled="saving"
         class="space-y-4"
         @submit="onSubmit"

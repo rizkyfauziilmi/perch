@@ -27,6 +27,7 @@ Other root scripts: `pnpm build`, `pnpm lint`, `pnpm test` (run recursively per 
 
 - Backend: NestJS + SQLite (Drizzle), in-process scheduler and checker
 - Frontend: Vue 3 + Vite SPA with Nuxt UI, TanStack Vue Query, and Pinia; static build served by NestJS
+- Shared: `@perch/shared` workspace package with Zod API contracts and TypeScript types used by both API and web
 - Deploy: one app container and one data volume via Docker Compose
 
 ## MVP summary

@@ -12,9 +12,13 @@ import {
 import { HttpAdapterHost } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { CookieSerializeOptions } from '@nestjs/common';
+import {
+  loginSchema,
+  type LoginInput,
+  type SessionUser,
+} from '@perch/shared';
 import type { Response } from 'express';
 import { APP_CONFIG, type AppConfig } from '../config.js';
-import { loginSchema, type LoginDto } from './auth.schemas.js';
 import {
   AuthService,
   SESSION_TTL_SECONDS,
@@ -37,9 +41,9 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(
-    @Body({ schema: loginSchema }) body: LoginDto,
+    @Body({ schema: loginSchema }) body: LoginInput,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<{ email: string }> {
+  ): Promise<SessionUser> {
     if (!this.authService.verifyCredentials(body.email, body.password)) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -64,7 +68,7 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@CurrentUser() user: AuthUser): { email: string } {
+  me(@CurrentUser() user: AuthUser): SessionUser {
     return { email: user.email };
   }
 

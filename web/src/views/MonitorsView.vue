@@ -4,7 +4,7 @@ import type { TableColumn } from '@nuxt/ui/components/Table.vue'
 import { useToast } from '@nuxt/ui/composables'
 import { computed, ref } from 'vue'
 import { getErrorMessage } from '@/api/client'
-import type { Monitor } from '@/api/monitors'
+import type { Monitor } from '@perch/shared'
 import { useDeleteMonitor, useMonitors } from '@/queries/monitors'
 import { formatLatency, formatUptime } from '@/utils/format'
 

@@ -1,23 +1,11 @@
 <script setup lang="ts">
 import type { AuthFormField } from '@nuxt/ui/components/AuthForm.vue'
 import { useToast } from '@nuxt/ui/composables'
+import { loginSchema, type LoginInput } from '@perch/shared'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { z } from 'zod'
 import { getErrorMessage } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
-
-const schema = z.object({
-  email: z
-    .string({ error: 'Email is required' })
-    .trim()
-    .min(1, { error: 'Email is required' })
-    .pipe(z.email({ error: 'Enter a valid email address' })),
-  password: z
-    .string({ error: 'Password is required' })
-    .min(1, { error: 'Password is required' })
-    .max(1024, { error: 'Invalid password' }),
-})
 
 const fields: AuthFormField[] = [
   {
@@ -43,7 +31,7 @@ const router = useRouter()
 const toast = useToast()
 const submitting = ref(false)
 
-async function onSubmit(event: { data: { email: string; password: string } }) {
+async function onSubmit(event: { data: LoginInput }) {
   submitting.value = true
   try {
     await auth.login(event.data.email, event.data.password)
@@ -67,7 +55,7 @@ async function onSubmit(event: { data: { email: string; password: string } }) {
 
     <UCard class="w-full max-w-sm">
       <UAuthForm
-        :schema="schema"
+        :schema="loginSchema"
         :fields="fields"
         :loading="submitting"
         :disabled="submitting"

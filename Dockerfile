@@ -4,9 +4,10 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY api/package.json api/
 COPY web/package.json web/
+COPY shared/package.json shared/
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm --filter web build && pnpm --filter api build
+RUN pnpm --filter @perch/shared build && pnpm --filter web build && pnpm --filter api build
 RUN pnpm --filter api --prod deploy --frozen-lockfile /out/api
 
 FROM node:24-bookworm-slim AS runtime
