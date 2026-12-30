@@ -12,6 +12,7 @@ import { HealthController } from './health.controller.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env', '../.env'],
       validationSchema: configSchema,
     }),
     DrizzleModule.forRootAsync({
