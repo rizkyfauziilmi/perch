@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { apiFetch } from '@/api'
-import HomeView from '../views/HomeView.vue'
+import AppLayout from '@/layouts/AppLayout.vue'
+import { pinia } from '@/stores'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -8,34 +9,60 @@ const router = createRouter({
     {
       path: '/login',
       name: 'login',
-      component: () => import('../views/LoginView.vue'),
+      component: () => import('@/views/LoginView.vue'),
+      meta: { public: true },
     },
     {
       path: '/',
-      name: 'home',
-      component: HomeView,
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'monitors',
+          component: () => import('@/views/MonitorsView.vue'),
+        },
+        {
+          path: 'monitors/:id(\\d+)',
+          name: 'monitor-detail',
+          component: () => import('@/views/MonitorDetailView.vue'),
+          props: (route) => ({ id: Number(route.params.id) }),
+        },
+        {
+          path: 'monitors/:id(\\d+)/edit',
+          name: 'monitor-edit',
+          component: () => import('@/views/MonitorFormView.vue'),
+          props: (route) => ({ id: Number(route.params.id) }),
+        },
+      ],
     },
     {
-      path: '/about',
-      name: 'about',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
-      component: () => import('../views/AboutView.vue'),
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
     },
   ],
 })
 
 router.beforeEach(async (to) => {
-  if (to.name === 'login') {
+  const auth = useAuthStore(pinia)
+
+  if (to.meta.public) {
+    if (to.name === 'login') {
+      try {
+        await auth.ensureSession()
+      } catch {
+        return true
+      }
+      return auth.user ? { name: 'monitors' } : true
+    }
     return true
   }
+
   try {
-    await apiFetch('/api/auth/me', { redirectOnUnauthorized: false })
-    return true
+    await auth.ensureSession()
   } catch {
     return { name: 'login' }
   }
+  return auth.user ? true : { name: 'login' }
 })
 
 export default router

@@ -125,18 +125,18 @@ down    ──fail──▶ down (no alert)
 ### 4.6 Frontend (Vue)
 
 - Vue 3 Composition API (`<script setup>`) + TypeScript + Vite + `vue-router`.
-- No Nuxt, Pinia, Axios, UI kit, or chart library: just `fetch`, `ref`/`computed`, one small API module, and plain CSS.
+- UI uses Nuxt UI (as a Vue component library, not Nuxt/SSR) + Tailwind CSS v4, with icons from Lucide. Server state uses TanStack Vue Query (queries, polling, mutations and cache invalidation). Pinia holds auth/session state. Data fetching still uses native `fetch`; no Axios or chart library. Action success/error feedback uses toasts; persistent page states (load failure, not found, monitor down) stay inline.
+- Light/dark theme uses Nuxt UI color mode (follows system preference by default and persists the choice in localStorage); theme options live in the header account dropdown, and the login page has a quick toggle.
 - Routes:
 
 | Route | Contents |
 |---|---|
-| `/login` | Login form |
-| `/` | Monitor list: status, last latency, 24h/7d uptime, add/edit/delete buttons |
-| `/monitors/new` | Add monitor form |
+| `/login` | Login form (`UAuthForm`) |
+| `/` | Monitor list: status, last latency, 24h/7d uptime, add (modal)/edit/delete actions |
 | `/monitors/:id` | Detail: status, uptime, last 100 checks table, edit/delete |
-| `/monitors/:id/edit` | Edit form using the same component |
+| `/monitors/:id/edit` | Edit form |
 
-- On load, check the session via `GET /api/auth/me`; on 401, the router guard redirects to `/login`. A 401 from any other request also triggers a redirect.
+- On load, the Pinia auth store checks the session via `GET /api/auth/me`; the router guard redirects to `/login` when there is no session. A 401 from any Vue Query request clears the auth store and query cache, then redirects to `/login`.
 - 30-second polling for the dashboard and detail view; no WebSocket/SSE.
 
 ## 5. Data model
@@ -187,6 +187,9 @@ All under `/api`, JSON. Errors use the standard NestJS format (`statusCode`, `me
 
 No pagination in v1; monitor and check lists are bounded by MVP size.
 
+Monitor JSON shape (camelCase, dates as ISO 8601 UTC strings):
+`{ id, name, url, enabled, status, consecutiveFailures, lastCheckedAt, downSince, lastLatencyMs, uptime24h, uptime7d, createdAt, updatedAt }`. `lastLatencyMs`, `uptime24h`, and `uptime7d` are nullable (percentage `0–100` for uptime). `GET /monitors/:id` returns the same fields plus `checks: [{ id, ok, statusCode, latencyMs, error, checkedAt }]`, newest first.
+
 ## 7. Deployment & configuration
 
 The multi-stage Dockerfile builds `web` then `api`; the final image only contains the API build + `web/dist`. Compose runs one `app` service, publishes port 3000, and mounts the `perch-data` volume at `/data`.
@@ -236,7 +239,7 @@ Rough total estimate: ~5 working days.
 | Single best-effort webhook | Alert can be lost on a crash between commit and send, or when the webhook is down | Outbox table + retry/backoff |
 | Admin via env, stateless cookie | Single user, password change = restart, logout does not revoke a stolen token before 7 days | User table + session revocation |
 | Vue SPA without SSR | Pages are not SEO-friendly | Prerender/Nuxt if public pages are needed later |
-| No Pinia/Axios/UI kit/chart | Shared state and UI components are hand-written | Add when truly needed |
+| No Axios/chart library | Fetch wrapper and uptime numbers only; no graphs | Add Axios/HTTP client or chart library if needed |
 | No pagination & no browser E2E | Large lists not handled; UI regressions caught manually | Cursor pagination, Playwright |
 
 ## 11. Assumptions & open decisions
