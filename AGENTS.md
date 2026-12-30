@@ -1,0 +1,19 @@
+# AGENTS.md
+
+## Repo state
+- Perch is a self-hosted HTTP/HTTPS uptime monitor. Only fresh scaffolds exist in `api/` and `web/`; no features, Prisma/SQLite, Dockerfile, or Compose yet.
+- `docs/design.md` is the source of truth for MVP scope, API (`/api/*`), data model, auth, env vars, and milestones. It describes the target, not current code: e.g. dev API port 3001 + Vite `/api` proxy are specified but not wired (current defaults: API `:3000`, Vite `:5173`, no proxy).
+- Design constraints agents would otherwise miss: frontend deliberately has no Pinia, Axios, UI kit, chart library, or frontend/E2E tests — use `fetch`, Vue Composition API (`<script setup>`), plain CSS. Backend target stack is Prisma + SQLite. Don't add these without the user agreeing.
+
+## Workspace & commands
+- pnpm workspace (`api`, `web`), one root `pnpm-lock.yaml`. Use `pnpm`, not npm/yarn. `vue-router.skills: false` in `pnpm-workspace.yaml` is deliberate (pnpm 12 permission approval); don't revert it.
+- From repo root:
+  - `pnpm dev` — API (`:3000`) and web (`:5173`) in parallel
+  - `pnpm build` / `pnpm lint` / `pnpm test` — recursive; `web` has no lint or test script yet
+  - `pnpm --filter api test` (unit) / `pnpm --filter api test:e2e` (e2e; not part of root `test`)
+  - `pnpm --filter api exec vitest run src/app.controller.spec.ts` — single unit test file
+  - `pnpm --filter web type-check` — `vue-tsc --build` (also runs as part of `web` build)
+
+## Package notes
+- `api/`: NestJS 12 + TypeScript in ESM (`"type": "module"`, NodeNext). Relative imports need `.js`; tests use Vitest (`vi.fn()`, not Jest); lint is oxlint (`no-floating-promises: error`), format is Prettier. Unit tests are `*.spec.ts` beside source; e2e is `test/*.e2e-spec.ts` with its own config. `api/AGENTS.md` has fuller NestJS guidance — its `@nestjs/observe` section does not apply here (`@nestjs/observe` is not installed or configured; design says stdout logs only).
+- `web/`: Vue 3 + Vite 8 + TypeScript + vue-router 5; `@` alias points to `web/src`; build emits `web/dist`.

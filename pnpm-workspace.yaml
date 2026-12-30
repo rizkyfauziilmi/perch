@@ -1,0 +1,6 @@
+packages:
+  - api
+  - web
+permissions:
+  vue-router:
+    skills: false
