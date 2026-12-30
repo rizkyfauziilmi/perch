@@ -4,9 +4,12 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module.js';
+import { configureApp } from './bootstrap.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  configureApp(app);
+
   const webDist = join(import.meta.dirname, '..', '..', 'web', 'dist');
   const indexFile = join(webDist, 'index.html');
 

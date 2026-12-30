@@ -1,6 +1,15 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import HelloWorld from './components/HelloWorld.vue'
+import { apiFetch } from './api'
+
+const route = useRoute()
+const router = useRouter()
+
+async function logout() {
+  await apiFetch('/api/auth/logout', { method: 'POST', body: '{}' })
+  await router.push('/login')
+}
 </script>
 
 <template>
@@ -13,6 +22,7 @@ import HelloWorld from './components/HelloWorld.vue'
       <nav>
         <RouterLink to="/">Home</RouterLink>
         <RouterLink to="/about">About</RouterLink>
+        <button v-if="route.name !== 'login'" type="button" @click="logout">Logout</button>
       </nav>
     </div>
   </header>

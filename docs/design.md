@@ -114,10 +114,11 @@ down    ──fail──▶ down (no alert)
 
 ### 4.5 Auth & security
 
-- Single admin from `ADMIN_EMAIL` + `ADMIN_PASSWORD` (required, min 12 chars, checked at startup). No user table.
-- Session = token signed with HMAC using `SESSION_SECRET`, stored in an `HttpOnly` cookie, `SameSite=Lax`, `Secure` when `APP_URL` is https; 7-day lifetime. Logout clears the cookie.
-- Mutating requests (POST/PATCH/DELETE) must be JSON and their origin must match `APP_URL`.
-- Login is rate-limited in memory (e.g. 5 attempts/minute per IP), trusting a single proxy hop for the reverse proxy.
+- Single admin from `ADMIN_EMAIL` + `ADMIN_PASSWORD` (required, min 12 chars, checked at startup). No user table or session table.
+- Session = stateless HS256 JWT signed with `SESSION_SECRET`, 7-day lifetime, stored in an `HttpOnly` cookie (`perch_session`), `SameSite=Lax`, `Secure` when `APP_URL` is https. The token carries a credential fingerprint derived from the admin email/password and secret, so changing credentials invalidates existing tokens. Logout clears the cookie (tokens cannot be revoked before expiry).
+- Mutating requests (POST/PUT/PATCH/DELETE) must be JSON and their origin must match `APP_URL`; enforced by the global auth guard.
+- Login is rate-limited in memory (5 attempts/minute per IP), trusting a single proxy hop for the reverse proxy.
+- Configuration env vars are validated at startup with Zod; request bodies, params and queries are validated with Zod schemas via Nest's `StandardSchemaValidationPipe`.
 - URL validation: `http`/`https` only, max 2048 chars. SSRF is not prevented because the admin needs to monitor internal addresses; access is gated by auth.
 - Errors are logged without secrets; target response bodies are not stored.
 
@@ -194,7 +195,7 @@ The multi-stage Dockerfile builds `web` then `api`; the final image only contain
 |---|---|---|---|
 | `ADMIN_EMAIL` | yes | — | Login email |
 | `ADMIN_PASSWORD` | yes | — | Login password (min 12 chars) |
-| `SESSION_SECRET` | yes | — | Cookie signing key (≥32 chars) |
+| `SESSION_SECRET` | yes | — | JWT signing key (≥32 chars) |
 | `APP_URL` | yes | — | Public URL, for webhook links, origin check, Secure cookie |
 | `ALERT_WEBHOOK_URL` | no | — | Webhook target |
 | `DATA_DIR` | no | `/data` | SQLite file location |
