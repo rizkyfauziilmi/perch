@@ -166,7 +166,7 @@ down    ──fail──▶ down (no alert)
 | error | text | nullable, truncated |
 | checked_at | datetime | index `(monitor_id, checked_at)` |
 
-SQLite runs with WAL and `busy_timeout`; the API process is the only writer. There is no incident, session, or settings table.
+SQLite runs with WAL and `busy_timeout`; the API process is the only writer. There is no incident, session, or settings table. Drizzle migrations live in `api/drizzle/` (committed) and are applied automatically on API startup.
 
 ## 6. API
 
@@ -243,4 +243,4 @@ Rough total estimate: ~5 working days.
 - "Monitoring" = HTTP/HTTPS uptime. If host metrics (CPU/RAM/disk) are needed, the architecture differs (agent + time-series DB).
 - A generic webhook is enough for alerts; dedicated Slack/Discord/Telegram formats come later.
 - Single admin is enough; public status page and multi-user go on the post-MVP roadmap.
-- Latest versions and APIs of NestJS, Vue, Vite, and Prisma will be verified during implementation.
+- Latest versions and APIs of NestJS, Vue, Vite, and Drizzle will be verified during implementation.

@@ -1,9 +1,9 @@
 # AGENTS.md
 
 ## Repo state
-- Perch is a self-hosted HTTP/HTTPS uptime monitor. Only fresh scaffolds exist in `api/` and `web/`; no features, Prisma/SQLite, Dockerfile, or Compose yet.
+- Perch is a self-hosted HTTP/HTTPS uptime monitor. M0 is in place: health endpoint, static Vue SPA served by the API, Dockerfile, Compose, and SQLite via Drizzle (schema + migrations run on startup). Auth, CRUD, scheduler, and checker are not implemented yet.
 - `docs/design.md` is the source of truth for MVP scope, API (`/api/*`), data model, auth, env vars, and milestones. It describes the target, not current code: e.g. dev API port 3001 + Vite `/api` proxy are specified but not wired (current defaults: API `:3000`, Vite `:5173`, no proxy).
-- Design constraints agents would otherwise miss: frontend deliberately has no Pinia, Axios, UI kit, chart library, or frontend/E2E tests — use `fetch`, Vue Composition API (`<script setup>`), plain CSS. Backend target stack is Prisma + SQLite. Don't add these without the user agreeing.
+- Design constraints agents would otherwise miss: frontend deliberately has no Pinia, Axios, UI kit, chart library, or frontend/E2E tests — use `fetch`, Vue Composition API (`<script setup>`), plain CSS. Backend stack is Drizzle + SQLite. Don't add these without the user agreeing.
 
 ## Workspace & commands
 - pnpm workspace (`api`, `web`), one root `pnpm-lock.yaml`. Use `pnpm`, not npm/yarn. `vue-router.skills: false` in `pnpm-workspace.yaml` is deliberate (pnpm 12 permission approval); don't revert it.
@@ -11,6 +11,7 @@
   - `pnpm dev` — API (`:3000`) and web (`:5173`) in parallel
   - `pnpm build` / `pnpm lint` / `pnpm test` — recursive; `web` has no lint or test script yet
   - `pnpm --filter api test` (unit) / `pnpm --filter api test:e2e` (e2e; not part of root `test`)
+  - `pnpm --filter api db:generate` (generate Drizzle migration into `api/drizzle`, commit it) / `pnpm --filter api db:migrate` (apply migrations to `DATA_DIR`) — migrations also run automatically on API startup
   - `pnpm --filter api exec vitest run src/app.controller.spec.ts` — single unit test file
   - `pnpm --filter web type-check` — `vue-tsc --build` (also runs as part of `web` build)
 

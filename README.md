@@ -25,7 +25,7 @@ Dev ports and the Vite `/api` proxy from the design doc are not wired yet.
 
 ## Stack summary
 
-- Backend: NestJS + SQLite (Prisma), in-process scheduler and checker
+- Backend: NestJS + SQLite (Drizzle), in-process scheduler and checker
 - Frontend: Vue 3 + Vite SPA, static build served by NestJS
 - Deploy: one app container and one data volume via Docker Compose
 
