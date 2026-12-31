@@ -18,6 +18,11 @@ const router = createRouter({
       children: [
         {
           path: '',
+          name: 'overview',
+          component: () => import('@/views/OverviewView.vue'),
+        },
+        {
+          path: 'monitors',
           name: 'monitors',
           component: () => import('@/views/MonitorsView.vue'),
         },
@@ -27,17 +32,11 @@ const router = createRouter({
           component: () => import('@/views/MonitorDetailView.vue'),
           props: (route) => ({ id: Number(route.params.id) }),
         },
-        {
-          path: 'monitors/:id(\\d+)/edit',
-          name: 'monitor-edit',
-          component: () => import('@/views/MonitorFormView.vue'),
-          props: (route) => ({ id: Number(route.params.id) }),
-        },
       ],
     },
     {
       path: '/:pathMatch(.*)*',
-      redirect: '/',
+      redirect: { name: 'overview' },
     },
   ],
 })
@@ -52,7 +51,7 @@ router.beforeEach(async (to) => {
       } catch {
         return true
       }
-      return auth.user ? { name: 'monitors' } : true
+      return auth.user ? { name: 'overview' } : true
     }
     return true
   }

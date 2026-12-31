@@ -36,7 +36,7 @@ async function onSubmit(event: { data: LoginInput }) {
   try {
     await auth.login(event.data.email, event.data.password)
     toast.add({ title: 'Signed in', color: 'success' })
-    await router.replace({ name: 'monitors' })
+    await router.replace({ name: 'overview' })
   } catch (error) {
     toast.add({
       title: 'Sign in failed',

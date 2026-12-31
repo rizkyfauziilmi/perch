@@ -19,6 +19,35 @@ export function formatDateTime(value: string | null): string {
   return Number.isNaN(date.getTime()) ? '—' : dateTimeFormatter.format(date)
 }
 
+const clockTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+})
+
+export function formatClockTime(timestamp: number): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) {
+    return '—'
+  }
+  const date = new Date(timestamp)
+  return Number.isNaN(date.getTime()) ? '—' : clockTimeFormatter.format(date)
+}
+
+const chartTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+})
+
+export function formatChartTime(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : chartTimeFormatter.format(date)
+}
+
 export function formatDuration(since: string): string {
   const started = new Date(since).getTime()
   if (Number.isNaN(started)) {
