@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpClient } from '@nestjs/http-client';
+import type { AlertService } from '../alerts/alert.service.js';
 import { openDatabase, type Database } from '../db/database.js';
 import { checks, monitors } from '../db/schema.js';
 import { MonitorsService } from '../monitors/monitors.service.js';
@@ -63,6 +64,19 @@ describe('CheckerService', () => {
   let db: Database;
   let service: CheckerService;
   let monitorsService: MonitorsService;
+  let dispatch: ReturnType<typeof vi.fn>;
+
+  function createChecker(): CheckerService {
+    return new CheckerService(
+      db,
+      new HttpClient({
+        retry: false,
+        throwOnHttpError: false,
+        redirect: 'follow',
+      }),
+      { dispatch } as unknown as AlertService,
+    );
+  }
 
   beforeAll(() => {
     db = openDatabase(dataDir);
@@ -76,14 +90,8 @@ describe('CheckerService', () => {
   beforeEach(() => {
     db.delete(checks).run();
     db.delete(monitors).run();
-    service = new CheckerService(
-      db,
-      new HttpClient({
-        retry: false,
-        throwOnHttpError: false,
-        redirect: 'follow',
-      }),
-    );
+    dispatch = vi.fn();
+    service = createChecker();
     monitorsService = new MonitorsService(db);
   });
 
@@ -165,6 +173,40 @@ describe('CheckerService', () => {
     expect(detail.downSince).toBeNull();
     expect(detail.checks).toHaveLength(5);
     expect(detail.checks[0]?.ok).toBe(true);
+  });
+
+  it('dispatches one alert per transition and does not repeat after restart', async () => {
+    const server = await startServer(503);
+    const monitor = createMonitor(server.url);
+
+    await service.runTick();
+    await service.runTick();
+    await service.runTick();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
+      event: 'down',
+      monitor: { id: monitor.id, name: 'Website', url: server.url },
+      statusCode: 503,
+      error: 'HTTP 503',
+      consecutiveFailures: 3,
+    });
+    expect(dispatch.mock.calls[0]?.[0].checkedAt).toBeInstanceOf(Date);
+
+    service = createChecker();
+    await service.runTick();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+
+    server.setStatus(200);
+    await service.runTick();
+    await service.runTick();
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(dispatch.mock.calls[1]?.[0]).toMatchObject({
+      event: 'up',
+      monitor: { id: monitor.id, name: 'Website', url: server.url },
+      statusCode: 200,
+      error: null,
+      consecutiveFailures: 0,
+    });
   });
 
   it('skips a tick that overlaps a running tick', async () => {

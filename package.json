@@ -9,6 +9,7 @@
     "test:e2e": "pnpm --filter @perch/shared build && pnpm --filter api test:e2e",
     "db:generate": "pnpm --filter api db:generate",
     "db:migrate": "pnpm --filter api db:migrate",
+    "db:push": "pnpm --filter api db:push",
     "db:studio": "pnpm --filter api db:studio",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",

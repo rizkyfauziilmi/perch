@@ -32,6 +32,16 @@ const router = createRouter({
           component: () => import('@/views/MonitorDetailView.vue'),
           props: (route) => ({ id: Number(route.params.id) }),
         },
+        {
+          path: 'webhook',
+          name: 'webhook',
+          component: () => import('@/views/WebhookView.vue'),
+        },
+        {
+          path: 'settings',
+          name: 'settings',
+          component: () => import('@/views/SettingsView.vue'),
+        },
       ],
     },
     {

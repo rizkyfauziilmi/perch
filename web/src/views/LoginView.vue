@@ -51,8 +51,6 @@ async function onSubmit(event: { data: LoginInput }) {
 
 <template>
   <main class="flex min-h-screen items-center justify-center p-4">
-    <UColorModeButton class="fixed right-4 top-4" />
-
     <UCard class="w-full max-w-sm">
       <UAuthForm
         :schema="loginSchema"

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { HttpClient } from '@nestjs/http-client';
 import { eq } from 'drizzle-orm';
+import { AlertService } from '../alerts/alert.service.js';
 import type { Database } from '../db/database.js';
 import { checks, monitors } from '../db/schema.js';
 import { CHECK_CONCURRENCY } from './constants.js';
@@ -41,6 +42,7 @@ export class CheckerService {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly http: HttpClient,
+    private readonly alerts: AlertService,
   ) {}
 
   async runTick(): Promise<TickSummary | null> {
@@ -124,20 +126,33 @@ export class CheckerService {
 
       return {
         name: current.name,
+        url: current.url,
         transition,
+        checkedAt,
         consecutiveFailures: state.consecutiveFailures,
       };
     });
 
-    if (!outcome) {
+    if (!outcome || outcome.transition === 'none') {
       return;
     }
+
     if (outcome.transition === 'down') {
       this.logger.warn(
         `Monitor down: ${monitorId} (${outcome.name}) after ${outcome.consecutiveFailures} consecutive failures`,
       );
-    } else if (outcome.transition === 'up') {
+    } else {
       this.logger.log(`Monitor recovered: ${monitorId} (${outcome.name})`);
     }
+
+    this.alerts.dispatch({
+      event: outcome.transition,
+      monitor: { id: monitorId, name: outcome.name, url: outcome.url },
+      checkedAt: outcome.checkedAt,
+      statusCode: result.statusCode,
+      latencyMs: result.latencyMs,
+      error: result.error,
+      consecutiveFailures: outcome.consecutiveFailures,
+    });
   }
 }
