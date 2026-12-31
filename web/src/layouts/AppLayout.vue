@@ -6,11 +6,9 @@ import { useToast } from '@nuxt/ui/composables'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getErrorMessage } from '@/api/client'
-import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
-const theme = useTheme()
 const queryClient = useQueryClient()
 const router = useRouter()
 const route = useRoute()
@@ -35,40 +33,23 @@ const navItems = computed<NavigationMenuItem[]>(() => [
     to: { name: 'monitors' },
     active: monitorRouteNames.has(String(route.name)),
   },
+  {
+    label: 'Webhook',
+    icon: 'i-lucide-webhook',
+    to: { name: 'webhook' },
+    active: route.name === 'webhook',
+  },
+  {
+    label: 'Settings',
+    icon: 'i-lucide-settings',
+    to: { name: 'settings' },
+    active: route.name === 'settings',
+  },
 ])
 
 const userMenuItems = computed<DropdownMenuItem[][]>(() => [
   [
     { label: auth.user?.email ?? 'Admin', icon: 'i-lucide-user', disabled: true },
-  ],
-  [
-    {
-      label: 'Theme',
-      icon: 'i-lucide-sun-moon',
-      children: [
-        {
-          label: 'Light',
-          icon: 'i-lucide-sun',
-          type: 'checkbox',
-          checked: theme.preference.value === 'light',
-          onSelect: () => theme.setPreference('light'),
-        },
-        {
-          label: 'Dark',
-          icon: 'i-lucide-moon',
-          type: 'checkbox',
-          checked: theme.preference.value === 'dark',
-          onSelect: () => theme.setPreference('dark'),
-        },
-        {
-          label: 'System',
-          icon: 'i-lucide-monitor',
-          type: 'checkbox',
-          checked: theme.preference.value === 'auto',
-          onSelect: () => theme.setPreference('auto'),
-        },
-      ],
-    },
   ],
   [
     {

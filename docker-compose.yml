@@ -8,7 +8,6 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required}
       APP_URL: ${APP_URL:?APP_URL is required}
-      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       DATA_DIR: /data
     volumes:
       - perch-data:/data

@@ -58,7 +58,61 @@ export const checks = sqliteTable(
   ],
 );
 
+export const webhooks = sqliteTable(
+  'webhooks',
+  {
+    id: integer('id').primaryKey(),
+    url: text('url'),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [check('webhooks_singleton_check', sql`${table.id} = 1`)],
+);
+
+export const webhookDeliveries = sqliteTable(
+  'webhook_deliveries',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    webhookId: integer('webhook_id')
+      .notNull()
+      .references(() => webhooks.id, { onDelete: 'cascade' }),
+    monitorId: integer('monitor_id').notNull(),
+    monitorName: text('monitor_name').notNull(),
+    monitorUrl: text('monitor_url').notNull(),
+    event: text('event', { enum: ['down', 'up'] }).notNull(),
+    outcome: text('outcome', { enum: ['delivered', 'failed'] }).notNull(),
+    httpStatus: integer('http_status'),
+    durationMs: integer('duration_ms').notNull(),
+    error: text('error'),
+    attemptedAt: integer('attempted_at', { mode: 'timestamp_ms' }).notNull(),
+    payload: text('payload').notNull(),
+  },
+  (table) => [
+    index('webhook_deliveries_webhook_id_attempted_at_idx').on(
+      table.webhookId,
+      table.attemptedAt,
+    ),
+    check(
+      'webhook_deliveries_event_check',
+      sql`${table.event} in ('down', 'up')`,
+    ),
+    check(
+      'webhook_deliveries_outcome_check',
+      sql`${table.outcome} in ('delivered', 'failed')`,
+    ),
+  ],
+);
+
 export type Monitor = typeof monitors.$inferSelect;
 export type NewMonitor = typeof monitors.$inferInsert;
 export type Check = typeof checks.$inferSelect;
 export type NewCheck = typeof checks.$inferInsert;
+export type WebhookRow = typeof webhooks.$inferSelect;
+export type NewWebhookRow = typeof webhooks.$inferInsert;
+export type WebhookDeliveryRow = typeof webhookDeliveries.$inferSelect;
+export type NewWebhookDeliveryRow = typeof webhookDeliveries.$inferInsert;

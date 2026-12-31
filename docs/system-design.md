@@ -16,7 +16,7 @@ Perch is a self-hosted app for monitoring the uptime of HTTP/HTTPS endpoints. Si
 | Monitors | CRUD HTTP/HTTPS monitors (name, URL, enabled) | URL validation; deleting a monitor deletes its checks |
 | Checks | Every 60 seconds, 10-second timeout, persist results | Stored result: ok, status code, latency, error |
 | Status | DOWN after 3 consecutive failures, UP after 1 success | Transitions never produce repeated alerts |
-| Alerts | One JSON webhook on entering DOWN, one on recovery | Delivery failure does not change monitor status |
+| Alerts | Global webhook configured on the Webhook page; one JSON webhook on entering DOWN, one on recovery, with delivery history | Delivery failure does not change monitor status |
 | Dashboard | Monitor list + status, last latency, 24h & 7d uptime | Auto-refresh via 30-second polling |
 | Detail | Monitor info + last 100 checks + uptime | Shows the last error when failing |
 | Retention | Keep checks 7 days, prune daily | Old data is deleted automatically |
@@ -52,7 +52,7 @@ perch/
   docker-compose.yml
 ```
 
-A pnpm workspace at the root links `api/`, `web/`, and `shared/`; each package still has its own `package.json`, and one `pnpm-lock.yaml` covers all three. Running `pnpm dev` at the root builds `shared` once and then starts everything together. `shared` is compiled to `shared/dist` (ESM + declarations); the API consumes `dist`, while Vite resolves the `source` export condition to `shared/src` during development for instant HMR (production builds use `dist`). `shared` holds only API contracts (auth and monitor schemas/types), never server config, cookies, or DB rows.
+A pnpm workspace at the root links `api/`, `web/`, and `shared/`; each package still has its own `package.json`, and one `pnpm-lock.yaml` covers all three. Running `pnpm dev` at the root builds `shared` once and then starts everything together. `shared` is compiled to `shared/dist` (ESM + declarations); the API consumes `dist`, while Vite resolves the `source` export condition to `shared/src` during development for instant HMR (production builds use `dist`). `shared` holds only API contracts (auth, monitor, and webhook schemas/types), never server config, cookies, or DB rows.
 
 **Dev vs production:**
 - Dev: API on `:3001`, Vite on `:5173` with an `/api` proxy to `localhost:3001`.
@@ -88,8 +88,12 @@ down    ──fail──▶ down (no alert)
 
 ### 4.3 Webhook alerts
 
-- Global webhook URL from env `ALERT_WEBHOOK_URL` (optional); without it, alerts are only logged.
-- One attempt, 5-second timeout, fire-and-forget; failures are logged.
+- Global webhook configuration is stored in the `webhooks` table and edited on the Webhook page in the UI. The row has both a destination `url` and an `enabled` flag: the switch can disable delivery while keeping the saved URL for re-enabling later. No request or delivery record is made when disabled or when the URL is empty. Validation accepts HTTP/HTTPS URLs up to 2048 characters.
+- Saving a first URL auto-enables delivery; clearing the URL disables delivery. Enabling with no saved URL is rejected. The URL is trimmed; sending `""` or `null` clears it.
+- Configuration is read from the database when a transition is dispatched, so changes apply without a restart. The URL may contain a secret token; it is never logged and is masked by default in the UI.
+- Sent through a dedicated named `@nestjs/http-client` client (`webhook`): one attempt, 5-second timeout, fire-and-forget, no redirects; failures are logged and do not change monitor status.
+- Each real attempt (success, non-2xx response, timeout, or network error) is recorded in `webhook_deliveries` with the monitor snapshot, event, outcome, HTTP status, duration, short error reason, attempt time, and exact JSON payload. The destination URL, request headers, and response body are not recorded. Recording is best-effort: a failed insert is logged and does not affect delivery or monitor status.
+- Delivery history is capped at the newest 200 rows per webhook; older rows are pruned after each insert. No `pending` row is written, so a process crash during a request leaves no row.
 - Payload:
 
 ```json
@@ -127,7 +131,7 @@ down    ──fail──▶ down (no alert)
 
 - Vue 3 Composition API (`<script setup>`) + TypeScript + Vite + `vue-router`.
 - UI uses Nuxt UI (as a Vue component library, not Nuxt/SSR) + Tailwind CSS v4, with icons from Lucide. Dashboard pages use the Nuxt UI dashboard layout (`UDashboardGroup`, `UDashboardSidebar`, `UDashboardPanel`, `UDashboardNavbar`). Server state uses TanStack Vue Query (queries, polling, mutations and cache invalidation). Pinia holds auth/session state. Data fetching still uses native `fetch`; no Axios. Charts use `UChart` backed by `@tanstack/charts`; client-side table pagination uses `@tanstack/vue-table`. Action success/error feedback uses toasts; persistent page states (load failure, not found, monitor down) stay inline.
-- Light/dark theme uses Nuxt UI color mode (follows system preference by default and persists the choice in localStorage); theme options live in the sidebar account dropdown, and the login page has a quick toggle.
+- Light/dark theme uses Nuxt UI color mode (follows system preference by default and persists the choice in localStorage). Theme options (System, Light, Dark) live only on the Settings page and apply immediately; the login page and sidebar account menu have no theme controls.
 - Routes:
 
 | Route | Contents |
@@ -136,9 +140,11 @@ down    ──fail──▶ down (no alert)
 | `/` | Overview: KPI cards, enabled-monitor status donut chart, needs-attention list, recently checked table |
 | `/monitors` | Monitor list with search/status filters, paginated table (10 rows/page), add/edit (dialog)/delete actions |
 | `/monitors/:id` | Detail: status, uptime, recent latency chart, paginated last 100 checks table, edit (dialog)/delete |
+| `/webhook` | Webhook destination form, enabled switch, and recent delivery attempts table (search, event/result filters, pagination, detail slideover with payload) |
+| `/settings` | Settings: theme preference (Appearance) only |
 
 - On load, the Pinia auth store checks the session via `GET /api/auth/me`; the router guard redirects to `/login` when there is no session. A 401 from any Vue Query request clears the auth store and query cache, then redirects to `/login`.
-- Polling: Overview and Monitors every 30 seconds; Monitor detail every 5 seconds so the latency chart updates shortly after each 60-second check. No WebSocket/SSE.
+- Polling: Overview and Monitors every 30 seconds; Webhook deliveries every 30 seconds; Monitor detail every 5 seconds so the latency chart updates shortly after each 60-second check. No WebSocket/SSE.
 
 ## 5. Data model
 
@@ -168,7 +174,32 @@ down    ──fail──▶ down (no alert)
 | error | text | nullable, truncated |
 | checked_at | datetime | index `(monitor_id, checked_at)` |
 
-SQLite runs with WAL and `busy_timeout`; the API process is the only writer. There is no incident, session, or settings table. Drizzle migrations live in `api/drizzle/` (committed) and are applied automatically on API startup.
+**Webhook**
+
+| Column | Type | Notes |
+|---|---|---|
+| id | integer PK | always `1` (singleton check) |
+| url | text | nullable destination URL |
+| enabled | boolean | default false; delivery requires `enabled` and a non-null URL |
+| created_at, updated_at | datetime | UTC |
+
+**WebhookDelivery**
+
+| Column | Type | Notes |
+|---|---|---|
+| id | integer PK | autoincrement |
+| webhook_id | integer FK | references `webhooks.id`, cascade delete |
+| monitor_id | integer | snapshot, not a foreign key |
+| monitor_name, monitor_url | text | snapshot at transition time |
+| event | text | `down` / `up` |
+| outcome | text | `delivered` / `failed` |
+| http_status | integer | nullable (timeout or network error) |
+| duration_ms | integer | until response headers or failure |
+| error | text | nullable, short reason, max 200 chars |
+| attempted_at | datetime | indexed with `webhook_id` |
+| payload | text | exact JSON sent |
+
+SQLite runs with WAL and `busy_timeout`; the API process is the only writer. There is no incident or session table. The single webhook row is created by migration; the migration from the old `settings` table copies any stored URL into `webhooks`, marks rows with a URL enabled, and drops `settings`. Drizzle migrations live in `api/drizzle/` (committed) and are applied automatically on API startup.
 
 ## 6. API
 
@@ -184,12 +215,18 @@ All under `/api`, JSON. Errors use the standard NestJS format (`statusCode`, `me
 | GET | `/monitors/:id` | Detail + last 100 checks + uptime |
 | PATCH | `/monitors/:id` | Update name/URL/enabled |
 | DELETE | `/monitors/:id` | Delete monitor and its checks |
+| GET | `/webhook` | Read global webhook configuration |
+| PATCH | `/webhook` | Set/clear the URL and/or enable/disable delivery while keeping the URL |
+| GET | `/webhook/deliveries` | List recent delivery summaries (max 200, newest first, no payload) |
+| GET | `/webhook/deliveries/:id` | Delivery detail with exact payload |
 | GET | `/health` | Public healthcheck (tests DB access) |
 
 No pagination in v1; monitor and check lists are bounded by MVP size.
 
 Monitor JSON shape (camelCase, dates as ISO 8601 UTC strings):
 `{ id, name, url, enabled, status, consecutiveFailures, lastCheckedAt, downSince, lastLatencyMs, uptime24h, uptime7d, createdAt, updatedAt }`. `lastLatencyMs`, `uptime24h`, and `uptime7d` are nullable (percentage `0–100` for uptime). `GET /monitors/:id` returns the same fields plus `checks: [{ id, ok, statusCode, latencyMs, error, checkedAt }]`, newest first.
+
+Webhook JSON shape: `{ url, enabled, createdAt, updatedAt }`, where `url` is a string or `null`. `PATCH /webhook` accepts `{ url?, enabled? }` (at least one); an empty, whitespace-only, or `null` URL clears it and disables delivery. Enabling without a saved URL returns 400. Delivery summaries contain `{ id, event, monitor: { id, name, url }, outcome, httpStatus, durationMs, error, attemptedAt }`; the detail endpoint adds `payload` matching the webhook payload shape above.
 
 ## 7. Deployment & configuration
 
@@ -200,11 +237,10 @@ The multi-stage Dockerfile builds `web` then `api`; the final image only contain
 | `ADMIN_EMAIL` | yes | — | Login email |
 | `ADMIN_PASSWORD` | yes | — | Login password (min 12 chars) |
 | `SESSION_SECRET` | yes | — | JWT signing key (≥32 chars) |
-| `APP_URL` | yes | — | Public URL, for webhook links, origin check, Secure cookie |
-| `ALERT_WEBHOOK_URL` | no | — | Webhook target |
+| `APP_URL` | yes | — | Public URL, for monitor links in webhook alerts, origin check, Secure cookie |
 | `DATA_DIR` | no | `/data` | SQLite file location |
 
-Constants in code (not env): 60-second interval, 10-second timeout, threshold 3 failures, concurrency 10, retention 7 days, limit 100 recent checks, session TTL 7 days.
+Constants in code (not env): 60-second interval, 10-second check timeout, 5-second webhook timeout, threshold 3 failures, concurrency 10, retention 7 days, limit 100 recent checks, limit 200 recent webhook deliveries, session TTL 7 days. The webhook URL is stored in the database, not in an env var.
 
 - Healthcheck uses `/api/health`.
 - Backup = copy the SQLite file from the volume (preferably with the container stopped or via sqlite backup).
@@ -213,8 +249,8 @@ Constants in code (not env): 60-second interval, 10-second timeout, threshold 3 
 ## 8. Testing
 
 - **Backend unit:** check result classification (2xx, non-2xx, timeout, network error), state machine + alert dedup, uptime calculation, retention cutoff, URL validation.
-- **Backend integration:** auth + CRUD endpoints with a temporary SQLite DB; one checker run against a local HTTP server and a fake webhook receiver.
-- **Manual smoke:** `docker compose up` from scratch, log in, add a monitor, stop/start the target server, confirm exactly 1 `down` webhook then 1 `up`, restart the container and data persists, refresh at `/monitors/1` does not 404.
+- **Backend integration:** auth + CRUD + webhook endpoints with a temporary SQLite DB; one checker run against a local HTTP server and a fake webhook receiver; delivery history recording and retention.
+- **Manual smoke:** `docker compose up` from scratch, log in, add a monitor, set the webhook URL on the Webhook page, stop/start the target server, confirm exactly 1 `down` webhook then 1 `up` and that both appear in Recent deliveries with payload detail, toggle the switch off and confirm the URL stays saved while no new rows are added, toggle it back on without retyping, clear the URL and confirm it is removed, restart the container and webhook/delivery data persist, change the theme in Settings, refresh at `/monitors/1` does not 404.
 - No browser E2E (Playwright) and no frontend tests in MVP.
 
 ## 9. Milestones
@@ -237,7 +273,7 @@ Rough total estimate: ~5 working days.
 | In-process scheduler, fixed 60-second interval | Two API replicas = duplicate checks & alerts; tick can overrun with many monitors | Split worker + queue, per-monitor intervals |
 | Single-file SQLite | Single node, limited concurrent writes | Postgres |
 | Uptime from raw checks | Queries slow down as monitors/history grow | Hourly/daily rollups |
-| Single best-effort webhook | Alert can be lost on a crash between commit and send, or when the webhook is down | Outbox table + retry/backoff |
+| Single best-effort webhook | Alert can be lost on a crash between commit and send, or when the webhook is down; delivery history keeps only the latest 200 attempts | Outbox table + retry/backoff; archive/rollup history |
 | Admin via env, stateless cookie | Single user, password change = restart, logout does not revoke a stolen token before 7 days | User table + session revocation |
 | Vue SPA without SSR | Pages are not SEO-friendly | Prerender/Nuxt if public pages are needed later |
 | No Axios | Data fetching stays on the native `fetch` wrapper | Add an HTTP client if request features grow |

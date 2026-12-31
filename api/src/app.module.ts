@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module.js';
 import { configSchema, type EnvConfig } from './config.js';
 import { openDatabase } from './db/database.js';
 import { MonitorsModule } from './monitors/monitors.module.js';
+import { WebhookModule } from './webhooks/webhook.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { MonitorsModule } from './monitors/monitors.module.js';
     CheckerModule,
     HealthModule,
     MonitorsModule,
+    WebhookModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -32,5 +32,6 @@ import { AuthService } from './auth.service.js';
       useFactory: appConfigFromConfigService,
     },
   ],
+  exports: [APP_CONFIG],
 })
 export class AuthModule {}
