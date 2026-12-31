@@ -8,7 +8,7 @@ SQLite schema and migrations, health endpoint, single-admin JWT auth (login/logo
 
 ## Documentation
 
-- [MVP, Architecture & System Design](docs/design.md)
+- [MVP, Architecture & System Design](docs/system-design.md)
 
 ## Development
 
