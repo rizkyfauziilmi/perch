@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Logger,
   Inject,
   Post,
   Res,
@@ -30,6 +31,8 @@ import { Public } from './public.decorator.js';
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly authService: AuthService,
     private readonly adapterHost: HttpAdapterHost,
@@ -45,6 +48,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<SessionUser> {
     if (!this.authService.verifyCredentials(body.email, body.password)) {
+      this.logger.warn('Failed login attempt');
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -53,6 +57,7 @@ export class AuthController {
       ...this.cookieOptions(),
       maxAge: SESSION_TTL_SECONDS,
     });
+    this.logger.log('Admin logged in');
     return { email: this.config.adminEmail };
   }
 
@@ -65,6 +70,7 @@ export class AuthController {
       SESSION_COOKIE_NAME,
       this.cookieOptions(),
     );
+    this.logger.log('Admin logged out');
   }
 
   @Get('me')

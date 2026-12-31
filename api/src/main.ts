@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
@@ -7,6 +8,7 @@ import { AppModule } from './app.module.js';
 import { configureApp } from './bootstrap.js';
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   configureApp(app);
 
@@ -22,8 +24,13 @@ async function bootstrap() {
       }
       next();
     });
+    logger.log(`Serving web SPA from ${webDist}`);
+  } else {
+    logger.log('web/dist not found; serving API only');
   }
 
-  await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
+  const port = process.env.PORT ?? 3000;
+  await app.listen(port, '0.0.0.0');
+  logger.log(`Perch API listening on port ${port}`);
 }
 await bootstrap();

@@ -126,19 +126,19 @@ down    ──fail──▶ down (no alert)
 ### 4.6 Frontend (Vue)
 
 - Vue 3 Composition API (`<script setup>`) + TypeScript + Vite + `vue-router`.
-- UI uses Nuxt UI (as a Vue component library, not Nuxt/SSR) + Tailwind CSS v4, with icons from Lucide. Server state uses TanStack Vue Query (queries, polling, mutations and cache invalidation). Pinia holds auth/session state. Data fetching still uses native `fetch`; no Axios or chart library. Action success/error feedback uses toasts; persistent page states (load failure, not found, monitor down) stay inline.
-- Light/dark theme uses Nuxt UI color mode (follows system preference by default and persists the choice in localStorage); theme options live in the header account dropdown, and the login page has a quick toggle.
+- UI uses Nuxt UI (as a Vue component library, not Nuxt/SSR) + Tailwind CSS v4, with icons from Lucide. Dashboard pages use the Nuxt UI dashboard layout (`UDashboardGroup`, `UDashboardSidebar`, `UDashboardPanel`, `UDashboardNavbar`). Server state uses TanStack Vue Query (queries, polling, mutations and cache invalidation). Pinia holds auth/session state. Data fetching still uses native `fetch`; no Axios. Charts use `UChart` backed by `@tanstack/charts`; client-side table pagination uses `@tanstack/vue-table`. Action success/error feedback uses toasts; persistent page states (load failure, not found, monitor down) stay inline.
+- Light/dark theme uses Nuxt UI color mode (follows system preference by default and persists the choice in localStorage); theme options live in the sidebar account dropdown, and the login page has a quick toggle.
 - Routes:
 
 | Route | Contents |
 |---|---|
-| `/login` | Login form (`UAuthForm`) |
-| `/` | Monitor list: status, last latency, 24h/7d uptime, add (modal)/edit/delete actions |
-| `/monitors/:id` | Detail: status, uptime, last 100 checks table, edit/delete |
-| `/monitors/:id/edit` | Edit form |
+| `/login` | Login form (`UAuthForm`), outside the dashboard layout |
+| `/` | Overview: KPI cards, enabled-monitor status donut chart, needs-attention list, recently checked table |
+| `/monitors` | Monitor list with search/status filters, paginated table (10 rows/page), add/edit (dialog)/delete actions |
+| `/monitors/:id` | Detail: status, uptime, recent latency chart, paginated last 100 checks table, edit (dialog)/delete |
 
 - On load, the Pinia auth store checks the session via `GET /api/auth/me`; the router guard redirects to `/login` when there is no session. A 401 from any Vue Query request clears the auth store and query cache, then redirects to `/login`.
-- 30-second polling for the dashboard and detail view; no WebSocket/SSE.
+- Polling: Overview and Monitors every 30 seconds; Monitor detail every 5 seconds so the latency chart updates shortly after each 60-second check. No WebSocket/SSE.
 
 ## 5. Data model
 
@@ -240,8 +240,9 @@ Rough total estimate: ~5 working days.
 | Single best-effort webhook | Alert can be lost on a crash between commit and send, or when the webhook is down | Outbox table + retry/backoff |
 | Admin via env, stateless cookie | Single user, password change = restart, logout does not revoke a stolen token before 7 days | User table + session revocation |
 | Vue SPA without SSR | Pages are not SEO-friendly | Prerender/Nuxt if public pages are needed later |
-| No Axios/chart library | Fetch wrapper and uptime numbers only; no graphs | Add Axios/HTTP client or chart library if needed |
-| No pagination & no browser E2E | Large lists not handled; UI regressions caught manually | Cursor pagination, Playwright |
+| No Axios | Data fetching stays on the native `fetch` wrapper | Add an HTTP client if request features grow |
+| Client-side pagination/charts | Recent checks are capped at 100 (~100 minutes), so the latency chart is not a 7-day view; large lists are handled in the browser | Server-side summary/history endpoints, cursor pagination |
+| No browser E2E | UI regressions caught manually | Playwright |
 
 ## 11. Assumptions & open decisions
 
