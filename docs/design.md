@@ -46,12 +46,13 @@ One NestJS process runs everything: API, Vue static files, scheduler/checker, al
 perch/
   api/        NestJS: API, auth, checker, serves static web
   web/        Vue 3 + Vite + TypeScript (SPA)
+  shared/     @perch/shared: Zod request/response schemas + inferred API types
   package.json, pnpm-workspace.yaml   pnpm workspace root: shared dev/build scripts
-  Dockerfile  multi-stage: build web -> build api -> runtime
+  Dockerfile  multi-stage: build shared -> web -> api -> runtime
   docker-compose.yml
 ```
 
-A pnpm workspace at the root links `api/` and `web/`; each package still has its own `package.json`, and one `pnpm-lock.yaml` covers both. Running `pnpm dev` at the root starts both together.
+A pnpm workspace at the root links `api/`, `web/`, and `shared/`; each package still has its own `package.json`, and one `pnpm-lock.yaml` covers all three. Running `pnpm dev` at the root builds `shared` once and then starts everything together. `shared` is compiled to `shared/dist` (ESM + declarations); the API consumes `dist`, while Vite resolves the `source` export condition to `shared/src` during development for instant HMR (production builds use `dist`). `shared` holds only API contracts (auth and monitor schemas/types), never server config, cookies, or DB rows.
 
 **Dev vs production:**
 - Dev: API on `:3001`, Vite on `:5173` with an `/api` proxy to `localhost:3001`.
@@ -114,28 +115,29 @@ down    ──fail──▶ down (no alert)
 
 ### 4.5 Auth & security
 
-- Single admin from `ADMIN_EMAIL` + `ADMIN_PASSWORD` (required, min 12 chars, checked at startup). No user table.
-- Session = token signed with HMAC using `SESSION_SECRET`, stored in an `HttpOnly` cookie, `SameSite=Lax`, `Secure` when `APP_URL` is https; 7-day lifetime. Logout clears the cookie.
-- Mutating requests (POST/PATCH/DELETE) must be JSON and their origin must match `APP_URL`.
-- Login is rate-limited in memory (e.g. 5 attempts/minute per IP), trusting a single proxy hop for the reverse proxy.
+- Single admin from `ADMIN_EMAIL` + `ADMIN_PASSWORD` (required, min 12 chars, checked at startup). No user table or session table.
+- Session = stateless HS256 JWT signed with `SESSION_SECRET`, 7-day lifetime, stored in an `HttpOnly` cookie (`perch_session`), `SameSite=Lax`, `Secure` when `APP_URL` is https. The token carries a credential fingerprint derived from the admin email/password and secret, so changing credentials invalidates existing tokens. Logout clears the cookie (tokens cannot be revoked before expiry).
+- Mutating requests (POST/PUT/PATCH/DELETE) must be JSON and their origin must match `APP_URL`; enforced by the global auth guard.
+- Login is rate-limited in memory (5 attempts/minute per IP), trusting a single proxy hop for the reverse proxy.
+- Configuration env vars are validated at startup with Zod; request bodies, params and queries are validated with Zod schemas via Nest's `StandardSchemaValidationPipe`. Request schemas and API types shared with the frontend live in `@perch/shared`.
 - URL validation: `http`/`https` only, max 2048 chars. SSRF is not prevented because the admin needs to monitor internal addresses; access is gated by auth.
 - Errors are logged without secrets; target response bodies are not stored.
 
 ### 4.6 Frontend (Vue)
 
 - Vue 3 Composition API (`<script setup>`) + TypeScript + Vite + `vue-router`.
-- No Nuxt, Pinia, Axios, UI kit, or chart library: just `fetch`, `ref`/`computed`, one small API module, and plain CSS.
+- UI uses Nuxt UI (as a Vue component library, not Nuxt/SSR) + Tailwind CSS v4, with icons from Lucide. Server state uses TanStack Vue Query (queries, polling, mutations and cache invalidation). Pinia holds auth/session state. Data fetching still uses native `fetch`; no Axios or chart library. Action success/error feedback uses toasts; persistent page states (load failure, not found, monitor down) stay inline.
+- Light/dark theme uses Nuxt UI color mode (follows system preference by default and persists the choice in localStorage); theme options live in the header account dropdown, and the login page has a quick toggle.
 - Routes:
 
 | Route | Contents |
 |---|---|
-| `/login` | Login form |
-| `/` | Monitor list: status, last latency, 24h/7d uptime, add/edit/delete buttons |
-| `/monitors/new` | Add monitor form |
+| `/login` | Login form (`UAuthForm`) |
+| `/` | Monitor list: status, last latency, 24h/7d uptime, add (modal)/edit/delete actions |
 | `/monitors/:id` | Detail: status, uptime, last 100 checks table, edit/delete |
-| `/monitors/:id/edit` | Edit form using the same component |
+| `/monitors/:id/edit` | Edit form |
 
-- On load, check the session via `GET /api/auth/me`; on 401, the router guard redirects to `/login`. A 401 from any other request also triggers a redirect.
+- On load, the Pinia auth store checks the session via `GET /api/auth/me`; the router guard redirects to `/login` when there is no session. A 401 from any Vue Query request clears the auth store and query cache, then redirects to `/login`.
 - 30-second polling for the dashboard and detail view; no WebSocket/SSE.
 
 ## 5. Data model
@@ -166,7 +168,7 @@ down    ──fail──▶ down (no alert)
 | error | text | nullable, truncated |
 | checked_at | datetime | index `(monitor_id, checked_at)` |
 
-SQLite runs with WAL and `busy_timeout`; the API process is the only writer. There is no incident, session, or settings table.
+SQLite runs with WAL and `busy_timeout`; the API process is the only writer. There is no incident, session, or settings table. Drizzle migrations live in `api/drizzle/` (committed) and are applied automatically on API startup.
 
 ## 6. API
 
@@ -186,6 +188,9 @@ All under `/api`, JSON. Errors use the standard NestJS format (`statusCode`, `me
 
 No pagination in v1; monitor and check lists are bounded by MVP size.
 
+Monitor JSON shape (camelCase, dates as ISO 8601 UTC strings):
+`{ id, name, url, enabled, status, consecutiveFailures, lastCheckedAt, downSince, lastLatencyMs, uptime24h, uptime7d, createdAt, updatedAt }`. `lastLatencyMs`, `uptime24h`, and `uptime7d` are nullable (percentage `0–100` for uptime). `GET /monitors/:id` returns the same fields plus `checks: [{ id, ok, statusCode, latencyMs, error, checkedAt }]`, newest first.
+
 ## 7. Deployment & configuration
 
 The multi-stage Dockerfile builds `web` then `api`; the final image only contains the API build + `web/dist`. Compose runs one `app` service, publishes port 3000, and mounts the `perch-data` volume at `/data`.
@@ -194,7 +199,7 @@ The multi-stage Dockerfile builds `web` then `api`; the final image only contain
 |---|---|---|---|
 | `ADMIN_EMAIL` | yes | — | Login email |
 | `ADMIN_PASSWORD` | yes | — | Login password (min 12 chars) |
-| `SESSION_SECRET` | yes | — | Cookie signing key (≥32 chars) |
+| `SESSION_SECRET` | yes | — | JWT signing key (≥32 chars) |
 | `APP_URL` | yes | — | Public URL, for webhook links, origin check, Secure cookie |
 | `ALERT_WEBHOOK_URL` | no | — | Webhook target |
 | `DATA_DIR` | no | `/data` | SQLite file location |
@@ -235,7 +240,7 @@ Rough total estimate: ~5 working days.
 | Single best-effort webhook | Alert can be lost on a crash between commit and send, or when the webhook is down | Outbox table + retry/backoff |
 | Admin via env, stateless cookie | Single user, password change = restart, logout does not revoke a stolen token before 7 days | User table + session revocation |
 | Vue SPA without SSR | Pages are not SEO-friendly | Prerender/Nuxt if public pages are needed later |
-| No Pinia/Axios/UI kit/chart | Shared state and UI components are hand-written | Add when truly needed |
+| No Axios/chart library | Fetch wrapper and uptime numbers only; no graphs | Add Axios/HTTP client or chart library if needed |
 | No pagination & no browser E2E | Large lists not handled; UI regressions caught manually | Cursor pagination, Playwright |
 
 ## 11. Assumptions & open decisions
@@ -243,4 +248,4 @@ Rough total estimate: ~5 working days.
 - "Monitoring" = HTTP/HTTPS uptime. If host metrics (CPU/RAM/disk) are needed, the architecture differs (agent + time-series DB).
 - A generic webhook is enough for alerts; dedicated Slack/Discord/Telegram formats come later.
 - Single admin is enough; public status page and multi-user go on the post-MVP roadmap.
-- Latest versions and APIs of NestJS, Vue, Vite, and Prisma will be verified during implementation.
+- Latest versions and APIs of NestJS, Vue, Vite, and Drizzle will be verified during implementation.

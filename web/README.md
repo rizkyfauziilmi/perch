@@ -1,42 +1,20 @@
 # web
 
-This template should help get you started developing with Vue 3 in Vite.
+Vue 3 + Vite SPA for Perch. UI is built with Nuxt UI (Vue component library, not Nuxt/SSR) and Tailwind CSS v4; server state uses TanStack Vue Query and auth state lives in a Pinia store.
 
-## Recommended IDE Setup
+Run commands from the repo root:
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
+```bash
+pnpm dev                         # API :3000 + web :5173 (proxies /api)
+pnpm --filter web build          # vite build, then vue-tsc --build
+pnpm --filter web type-check     # vue-tsc --build
 ```
 
-### Compile and Hot-Reload for Development
+`vite build` must run before type-checking on a fresh checkout so Nuxt UI generates `auto-imports.d.ts` and `components.d.ts` (gitignored; included via `tsconfig.app.json`).
 
-```sh
-npm run dev
-```
+Key folders:
 
-### Type-Check, Compile and Minify for Production
-
-```sh
-npm run build
-```
+- `src/api/` — native `fetch` wrapper and typed endpoint functions (request/response types come from `@perch/shared`)
+- `src/queries/` — Vue Query client and monitor queries/mutations
+- `src/stores/` — Pinia auth store
+- `src/layouts/`, `src/views/`, `src/components/` — Nuxt UI pages and small shared components

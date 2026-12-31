@@ -1,6 +1,11 @@
 packages:
   - api
   - web
+  - shared
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  vue-demi: true
 permissions:
   vue-router:
     skills: false

@@ -4,7 +4,7 @@ Perch is a self-hosted uptime monitoring app for HTTP/HTTPS endpoints: periodic 
 
 ## Status
 
-Scaffolded: `api/` (fresh NestJS app) and `web/` (fresh Vue 3 + Vite + TypeScript SPA with `vue-router`). No features implemented yet; architecture decisions live in the design doc.
+SQLite schema and migrations, health endpoint, single-admin JWT auth (login/logout/session cookie), and the login/logout UI are implemented. The frontend uses Nuxt UI, TanStack Vue Query, and Pinia, and includes monitor list/form/detail pages against the documented API contract. Monitor CRUD endpoints, scheduler, checker, and alerts are not implemented yet, so monitor pages cannot load data until those endpoints exist; architecture decisions live in the design doc.
 
 ## Documentation
 
@@ -16,17 +16,18 @@ Requires pnpm. Run from the repo root:
 
 ```bash
 pnpm install
-pnpm dev    # API http://localhost:3000 + web http://localhost:5173
+pnpm dev    # API http://localhost:3000 + web http://localhost:5173 (proxies /api)
 ```
+
+Set the required env vars (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `APP_URL`); see `.env.example`. For local dev through Vite, use `APP_URL=http://localhost:5173` so the login origin check matches the browser origin. Required: `ADMIN_PASSWORD` at least 12 chars and `SESSION_SECRET` at least 32 chars.
 
 Other root scripts: `pnpm build`, `pnpm lint`, `pnpm test` (run recursively per package).
 
-Dev ports and the Vite `/api` proxy from the design doc are not wired yet.
-
 ## Stack summary
 
-- Backend: NestJS + SQLite (Prisma), in-process scheduler and checker
-- Frontend: Vue 3 + Vite SPA, static build served by NestJS
+- Backend: NestJS + SQLite (Drizzle), in-process scheduler and checker
+- Frontend: Vue 3 + Vite SPA with Nuxt UI, TanStack Vue Query, and Pinia; static build served by NestJS
+- Shared: `@perch/shared` workspace package with Zod API contracts and TypeScript types used by both API and web
 - Deploy: one app container and one data volume via Docker Compose
 
 ## MVP summary
