@@ -30,10 +30,16 @@ describe('configSchema', () => {
     expect(configSchema.parse(validEnv).DATA_DIR).toBe('/data');
   });
 
+  it('accepts a short non-empty ADMIN_PASSWORD', () => {
+    expect(
+      configSchema.parse({ ...validEnv, ADMIN_PASSWORD: 'short' }).ADMIN_PASSWORD,
+    ).toBe('short');
+  });
+
   it.each([
     ['missing ADMIN_EMAIL', { ...validEnv, ADMIN_EMAIL: undefined }, 'ADMIN_EMAIL'],
     ['invalid ADMIN_EMAIL', { ...validEnv, ADMIN_EMAIL: 'nope' }, 'ADMIN_EMAIL'],
-    ['short ADMIN_PASSWORD', { ...validEnv, ADMIN_PASSWORD: 'short' }, 'ADMIN_PASSWORD'],
+    ['empty ADMIN_PASSWORD', { ...validEnv, ADMIN_PASSWORD: '' }, 'ADMIN_PASSWORD'],
     ['short SESSION_SECRET', { ...validEnv, SESSION_SECRET: 'too-short' }, 'SESSION_SECRET'],
     ['invalid APP_URL', { ...validEnv, APP_URL: 'not a url' }, 'APP_URL'],
     ['non-http APP_URL', { ...validEnv, APP_URL: 'ftp://example.com' }, 'APP_URL'],

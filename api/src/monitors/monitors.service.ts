@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import type {
   Check as CheckResponse,
@@ -11,21 +11,12 @@ import { MONITOR_RECENT_CHECKS_LIMIT } from '@perch/shared';
 import { and, count, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { checks, monitors, type Monitor as MonitorRow } from '../db/schema.js';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEK_MS = 7 * DAY_MS;
+import { computeUptime, DAY_MS, WEEK_MS } from './uptime.js';
 
 interface MonitorStats {
   lastLatencyMs: number | null;
   uptime24h: number | null;
   uptime7d: number | null;
-}
-
-function computeUptime(ok: number, total: number): number | null {
-  if (total === 0) {
-    return null;
-  }
-  return Math.round((ok / total) * 1000) / 10;
 }
 
 function toMonitorResponse(
@@ -62,6 +53,8 @@ function toCheckResponse(row: typeof checks.$inferSelect): CheckResponse {
 
 @Injectable()
 export class MonitorsService {
+  private readonly logger = new Logger(MonitorsService.name);
+
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
   list(): MonitorResponse[] {
@@ -95,6 +88,7 @@ export class MonitorsService {
 
   create(input: MonitorInput): MonitorResponse {
     const [row] = this.db.insert(monitors).values(input).returning().all();
+    this.logger.log(`Monitor created: ${row!.id} (${row!.name})`);
     return toMonitorResponse(row!, emptyStats());
   }
 
@@ -109,6 +103,7 @@ export class MonitorsService {
       throw new NotFoundException('Monitor not found');
     }
     const stats = this.loadStats([id]).get(id) ?? emptyStats();
+    this.logger.log(`Monitor updated: ${row.id} (${row.name})`);
     return toMonitorResponse(row, stats);
   }
 
@@ -116,11 +111,12 @@ export class MonitorsService {
     const deleted = this.db
       .delete(monitors)
       .where(eq(monitors.id, id))
-      .returning({ id: monitors.id })
+      .returning({ id: monitors.id, name: monitors.name })
       .all();
     if (deleted.length === 0) {
       throw new NotFoundException('Monitor not found');
     }
+    this.logger.log(`Monitor deleted: ${deleted[0]!.id} (${deleted[0]!.name})`);
   }
 
   private findRow(id: number): MonitorRow {

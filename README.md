@@ -4,7 +4,7 @@ Perch is a self-hosted uptime monitoring app for HTTP/HTTPS endpoints: periodic 
 
 ## Status
 
-SQLite schema and migrations, health endpoint, single-admin JWT auth (login/logout/session cookie), and the login/logout UI are implemented. The frontend uses Nuxt UI, TanStack Vue Query, and Pinia, and includes monitor list/form/detail pages against the documented API contract. Monitor CRUD endpoints, scheduler, checker, and alerts are not implemented yet, so monitor pages cannot load data until those endpoints exist; architecture decisions live in the design doc.
+SQLite schema and migrations, health endpoint, single-admin JWT auth (login/logout/session cookie), and monitor CRUD endpoints are implemented. An in-process scheduler checks enabled monitors every 60 seconds, stores checks, updates status through a pending/up/down state machine, and prunes checks older than 7 days. The frontend uses Nuxt UI, TanStack Vue Query, and Pinia and covers login, monitor list/form, and detail pages. Webhook alerts are not implemented yet; architecture decisions live in the design doc.
 
 ## Documentation
 

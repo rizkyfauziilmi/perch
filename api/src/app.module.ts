@@ -4,9 +4,10 @@ import { DrizzleModule } from '@nestjs/drizzle';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CheckerModule } from './checker/checker.module.js';
+import { HealthModule } from './health/health.module.js';
 import { configSchema, type EnvConfig } from './config.js';
 import { openDatabase } from './db/database.js';
-import { HealthController } from './health.controller.js';
 import { MonitorsModule } from './monitors/monitors.module.js';
 
 @Module({
@@ -23,9 +24,11 @@ import { MonitorsModule } from './monitors/monitors.module.js';
       }),
     }),
     AuthModule,
+    CheckerModule,
+    HealthModule,
     MonitorsModule,
   ],
-  controllers: [AppController, HealthController],
+  controllers: [AppController],
   providers: [AppService],
 })
 export class AppModule {}

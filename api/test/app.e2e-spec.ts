@@ -42,7 +42,10 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer())
       .get('/api/health')
       .expect(200)
-      .expect({ status: 'ok' })
+      .expect((response) => {
+        expect(response.body.status).toBe('ok');
+        expect(response.body.details.database.status).toBe('up');
+      })
       .expect(() => {
         expect(existsSync(join(dataDir, 'perch.db'))).toBe(true);
       });
