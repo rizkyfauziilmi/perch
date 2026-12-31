@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { Public } from './auth/public.decorator.js';
 import type { Database } from './db/database.js';
 
-@Controller('api/health')
+@Controller('health')
 export class HealthController {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 

@@ -34,5 +34,6 @@ export function updateMonitor(
 export function deleteMonitor(id: number): Promise<void> {
   return apiFetch<void>(`/api/monitors/${id}`, {
     method: 'DELETE',
+    body: {},
   })
 }

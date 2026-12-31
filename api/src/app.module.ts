@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { configSchema, type EnvConfig } from './config.js';
 import { openDatabase } from './db/database.js';
 import { HealthController } from './health.controller.js';
+import { MonitorsModule } from './monitors/monitors.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { HealthController } from './health.controller.js';
       }),
     }),
     AuthModule,
+    MonitorsModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

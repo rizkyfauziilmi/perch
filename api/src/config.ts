@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 export const configSchema = z.object({
   ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email()),
-  ADMIN_PASSWORD: z.string().min(12),
-  SESSION_SECRET: z.string().min(32),
+  ADMIN_PASSWORD: z.string().min(1, 'Admin password is required'),
+  SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters'),
   APP_URL: z.url({ protocol: /^https?$/ }),
   DATA_DIR: z.string().min(1).default('/data'),
 });
